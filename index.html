@@ -21,11 +21,12 @@ progress{width:100%;height:4px;accent-color:#B4682E}
 #rbox{margin:4px 20px 12px;border:2px solid #B4682E;border-radius:14px;background:#FBF8F1}#rbox[hidden]{display:none}
 #files.list{flex-direction:column;flex-wrap:nowrap;gap:4px}#files.list .card{width:100%;display:flex;align-items:center;gap:12px}#files.list .cv{width:36px;height:48px;flex:none;font-size:18px}#files.list .card div:nth-child(2){height:auto;margin:0;flex:1}#files.list progress{width:120px}
 #finder{position:fixed;inset:0;background:#0008;display:flex;justify-content:center;align-items:flex-start;padding-top:8vh;z-index:8}#finder[hidden]{display:none}#finder>div{background:#F5F0E6;border-radius:12px;padding:12px;width:min(640px,85%);display:flex;flex-direction:column;gap:8px}#fx{align-self:flex-end}#fq{padding:10px;font-size:16px}#fhits{max-height:60vh;overflow:auto}#fhits button{display:block;width:100%;text-align:left;margin:4px 0}
+#ctx{position:fixed;z-index:10;background:#FBF8F1;border:1px solid #B4682E;border-radius:10px;padding:4px;box-shadow:0 4px 16px #0005}
 </style>
-<div id="home"><header><h1 id="h1"></h1><button id="lang">中文 / English</button></header>
+<div id="home"><header><h1 id="h1"></h1><button id="size" hidden></button><button id="lang">中文 / English</button></header>
 <div id="rbox" hidden><h3 id="rh"></h3><div class="grid" id="recent"></div></div><h3 id="mh"></h3><div class="grid" id="marks"></div>
 <div id="pathrow"><button id="up"></button><button id="pick"></button><button id="again" hidden></button><h3 id="path"></h3><button id="fs"></button><button id="view"></button></div><div class="grid" id="files"></div></div>
-<div id="reader"><div id="bar"><button id="back"></button><span id="title"></span><span id="words"></span><select id="toc"></select><button id="find"></button><button id="dbl"></button><button id="theme"></button><button id="small">A−</button><button id="big">A+</button><select id="font"></select><select id="space"></select><label id="lmx"></label><input id="mx" type="number" min="0" max="400"><label id="lmy"></label><input id="my" type="number" min="0" max="300"><button id="full"></button></div>
+<div id="reader"><div id="bar"><button id="back"></button><span id="title"></span><span id="words"></span><select id="toc"></select><button id="find"></button><button id="dbl"></button><button id="theme"></button><button id="small">A−</button><button id="big">A+</button><select id="font"></select><select id="space"></select><select id="fx2"></select><label id="lmx"></label><input id="mx" type="number" min="0" max="400"><label id="lmy"></label><input id="my" type="number" min="0" max="300"><button id="full"></button></div>
 <div id="body"><iframe id="frame" sandbox="allow-same-origin"></iframe><div id="search" hidden><button id="qx">✕</button><input id="q"><div id="hits"></div></div></div><div id="num"></div></div>
 <div id="finder" hidden><div><button id="fx">✕</button><input id="fq"><div id="fhits"></div></div></div>
 <div id="note" hidden><div><button id="nx">✕</button><div id="ntext"></div></div></div>
@@ -138,15 +139,25 @@ async function show(where={}){
   d.head.append(st);
   frame.style.zoom=cfg.zoom/100;
   frame.onload=()=>{if(my!==seq)return;const w=frame.contentWindow;w.onkeydown=key;w.onwheel=wheel;
-    w.document.onclick=e=>{e.preventDefault();const a=e.target.closest('a[href],img');if(a&&isNote(a.closest('a')||a))return openNote(a.closest('a')||a);const t=e.clientX/w.innerWidth;if(t<1/3)turn(-1);else if(t>2/3)turn(1)};paginate(where);
+    w.document.onclick=e=>{e.preventDefault();const a=e.target.closest('a[href],img');if(a&&isNote(a.closest('a')||a))return openNote(a.closest('a')||a);const t=e.clientX/w.innerWidth;if(t<1/3)turn(-1);else if(t>2/3)turn(1)};paginate(where);if(where.fx)animate(where.fx);
     if(document.activeElement!==$('q'))w.focus()};
   frame.srcdoc=d.documentElement.outerHTML;$('toc').value=c.pos;
+}
+// 轉場特效：新頁面進場
+function animate(d){
+  const curl='perspective(1600px) rotateY(';
+  const k=[null,[{transform:`translateX(${d*100}%)`},{transform:'none'}],
+    [{transform:'perspective(1200px) translateY(-100%) rotateX(45deg)'},{transform:'none'}],
+    [{opacity:0},{opacity:1}],
+    [{transform:curl+`${-d*85}deg)`,filter:'brightness(.45)'},{transform:curl+'0deg)',filter:'none'}]][cfg.fx||0];
+  if(!k)return;
+  $('frame').style.transformOrigin=d>0?'left center':'right center';$('frame').animate(k,{duration:380,easing:'ease-out'});
 }
 function turn(d){
   if(!cur?.pages)return;
   const n=cur.page+d;
-  if(n>=0&&n<cur.pages)return go(n);
-  if(cur.book.spine[cur.pos+d]){cur.pos+=d;show({last:d<0})}
+  if(n>=0&&n<cur.pages){go(n);return animate(d)}
+  if(cur.book.spine[cur.pos+d]){cur.pos+=d;show({last:d<0,fx:d})}
 }
 // ---- 註解 ----
 function isNote(a){
@@ -238,6 +249,7 @@ set('small',()=>cfg.zoom=Math.max(70,cfg.zoom-15));set('big',()=>cfg.zoom=Math.m
 let rt;onresize=()=>{if(!cur?.pages)return;const ratio=cur.page/cur.pages;clearTimeout(rt);rt=setTimeout(()=>show({ratio}),200)};
 $('qx').onclick=()=>find(false);
 $('font').onchange=()=>{const ratio=cur.page/cur.pages||0;cfg.font=+$('font').value;save('cfg',cfg);show({ratio})};
+$('fx2').onchange=()=>{cfg.fx=+$('fx2').value;save('cfg',cfg);frame.contentWindow.focus()};
 $('space').onchange=()=>{const ratio=cur.page/cur.pages||0;cfg.ls=+$('space').value;save('cfg',cfg);show({ratio})};
 for(const [id,max] of [['mx',400],['my',300]])$(id).onchange=()=>{const ratio=cur.page/cur.pages||0;cfg[id]=Math.max(0,Math.min(max,+$(id).value||0));$(id).value=cfg[id];save('cfg',cfg);show({ratio})};
 function applyLang(){
@@ -248,6 +260,7 @@ function applyLang(){
   $('q').placeholder=T('搜尋全書（Enter 下一筆）','Search book (Enter: next)');
   $('font').replaceChildren(...[T('預設字體','Default font'),T('標楷體','DFKai'),'Consolas'].map((n,i)=>new Option(n,i)));$('font').value=cfg.font||0;
   $('space').replaceChildren(...[T('行距小','Spacing S'),T('行距中','Spacing M'),T('行距大','Spacing L')].map((n,i)=>new Option(n,i)));$('space').value=cfg.ls??1;
+  $('fx2').replaceChildren(...[T('轉場：無','No transition'),T('插入','Slide in'),T('落下','Fall'),T('淡出','Fade'),T('頁面捲曲','Page curl')].map((n,i)=>new Option(n,i)));$('fx2').value=cfg.fx||0;
   $('fs').textContent=T('搜尋檔名','Find file');$('view').textContent=cfg.list?T('圖示檢視','Icon view'):T('清單檢視','List view');$('fq').placeholder=T('輸入檔名（含子資料夾）','File name (includes subfolders)');
   $('mx').value=cfg.mx??0;$('my').value=cfg.my??12;
 }
@@ -294,7 +307,7 @@ async function render(){
     $('path').textContent=top.key;
     const tools=[];
     const on=marks.some(m=>m.key===top.key);
-    if(!isTV||(stack.length>1&&!on)){
+    if(!on&&(!isTV||stack.length>1)){
       tools.push(card(on?T('移除此捷徑','Unpin folder'):T('將此資料夾加入捷徑','Pin this folder'),on?'✕':'📌',async()=>{
         await store.set(on?marks.filter(m=>m.key!==top.key):[...marks,{h:top.h,key:top.key}]);render()}));
     }
@@ -305,18 +318,46 @@ async function render(){
   $('marks').replaceChildren(...(home?marks:[]).map(m=>markCard(m,async()=>{
     if(m.h.requestPermission&&await m.h.requestPermission()!=='granted')return;
     stack=isTV?[stack[0],m]:[m];$('again').hidden=true;render()})));
-  const r=Object.keys(hist).filter(k=>all.has(k)&&!hist[k].hidden).sort((a,b)=>hist[b].time-hist[a].time).slice(0,6);
+  // Windows 剛開啟時還沒掃描資料夾：用已記住的資料夾找回最近閱讀的檔案
+  const rootH=isTV?null:await db('readonly',st=>st.get('root'));
+  const bases=isTV?[]:[...(rootH?[{h:rootH,key:rootH.name+'/'}]:[]),...marks];
+  const baseOf=k=>bases.find(b=>k.startsWith(b.key));
+  const recent=Object.keys(hist).filter(k=>(all.has(k)||baseOf(k))&&!hist[k].hidden).sort((a,b)=>hist[b].time-hist[a].time).slice(0,6);
+  const r=[];
+  for(const k of recent){
+    if(r.length===6)break;
+    if(!all.has(k)&&await baseOf(k).h.queryPermission()==='granted')try{all.set(k,await resolve(baseOf(k),k))}catch{continue}
+    r.push(k);
+  }
+  const lazy=k=>card(k.split('/').pop().replace(/\.\w+$/,''),'📖',async()=>{
+    const b=baseOf(k);if(await b.h.requestPermission()!=='granted')return;
+    try{const file=await resolve(b,k);all.set(k,file);open(file,k)}catch{alert(T('找不到檔案','File not found'))}});
   $('rbox').hidden=!r.length||(isTV&&!home);$('files').classList.toggle('list',!isTV&&!!cfg.list);$('fs').hidden=$('view').hidden=!top;
   const clear=card(T('清空最近閱讀','Clear recent'),'🗑',()=>{for(const k in hist)hist[k].hidden=true;save('hist',hist);render()});
-  $('recent').replaceChildren(...(r.length?[...r.map(k=>bookCard(all.get(k),k)),clear]:[]));
+  $('recent').replaceChildren(...(r.length?[...r.map(k=>all.has(k)?bookCard(all.get(k),k):lazy(k)),clear]:[]));
   if(isTV&&!cur)document.querySelector('.sorting,.card')?.focus();
+}
+async function resolve(base,key){
+  const parts=key.slice(base.key.length).split('/');let dir=base.h;
+  for(const p of parts.slice(0,-1))dir=await dir.getDirectoryHandle(p);
+  return (await dir.getFileHandle(parts.at(-1))).getFile();
 }
 function markCard(m,open){
   let timer,held=false;
   const b=card(m.key.split('/').filter(Boolean).pop(),'📌',()=>{if(held)return held=false;if(sorting)return endSort();open()});
   b.dataset.mark=m.key;if(sorting===m.key)b.classList.add('sorting');
-  b.onpointerdown=()=>{held=false;timer=setTimeout(()=>{held=true;sorting=m.key;render()},600)};
-  b.onpointerup=b.onpointerleave=()=>clearTimeout(timer);
+  if(!isTV){
+    b.draggable=true;
+    b.ondragstart=e=>e.dataTransfer.setData('text/plain',m.key);
+    b.ondragover=e=>e.preventDefault();
+    b.ondrop=async e=>{e.preventDefault();const list=await store.get(),from=list.findIndex(x=>x.key===e.dataTransfer.getData('text/plain')),to=list.findIndex(x=>x.key===m.key);
+      if(from<0||to<0)return;list.splice(to,0,...list.splice(from,1));await store.set(list);render()};
+    b.oncontextmenu=e=>{e.preventDefault();document.getElementById('ctx')?.remove();
+      const menu=document.createElement('div'),del=document.createElement('button');menu.id='ctx';del.textContent=T('移除捷徑','Remove pin');
+      menu.style.left=e.clientX+'px';menu.style.top=e.clientY+'px';menu.append(del);document.body.append(menu);
+      del.onclick=async()=>{await store.set((await store.get()).filter(x=>x.key!==m.key));render()};
+      setTimeout(()=>addEventListener('click',()=>menu.remove(),{once:true}))};
+  }
   return b;
 }
 $('lang').onclick=()=>{cfg.lang=zh()?'en':'zh';save('cfg',cfg);applyLang();render()};
