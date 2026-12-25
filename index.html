@@ -18,12 +18,16 @@ progress{width:100%;height:4px;accent-color:#B4682E}
 #bar{flex-wrap:wrap}#bar input{width:56px}#pathrow{display:flex;gap:8px;align-items:center;padding:0 28px}#pathrow h3{margin:8px}#qx{align-self:flex-end}
 #note{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:9}#note[hidden]{display:none}#note>div{background:#FBF8F1;color:#2B2622;border-radius:12px;padding:12px 20px 20px;width:min(640px,80%)}#nx{float:right}#ntext{max-height:60vh;overflow:auto;font-size:22px;line-height:1.7;white-space:pre-wrap;clear:both}
 .sorting .cv{outline:5px dashed #e53935!important}
+#rbox{margin:4px 20px 12px;border:2px solid #B4682E;border-radius:14px;background:#FBF8F1}#rbox[hidden]{display:none}
+#files.list{flex-direction:column;flex-wrap:nowrap;gap:4px}#files.list .card{width:100%;display:flex;align-items:center;gap:12px}#files.list .cv{width:36px;height:48px;flex:none;font-size:18px}#files.list .card div:nth-child(2){height:auto;margin:0;flex:1}#files.list progress{width:120px}
+#finder{position:fixed;inset:0;background:#0008;display:flex;justify-content:center;align-items:flex-start;padding-top:8vh;z-index:8}#finder[hidden]{display:none}#finder>div{background:#F5F0E6;border-radius:12px;padding:12px;width:min(640px,85%);display:flex;flex-direction:column;gap:8px}#fx{align-self:flex-end}#fq{padding:10px;font-size:16px}#fhits{max-height:60vh;overflow:auto}#fhits button{display:block;width:100%;text-align:left;margin:4px 0}
 </style>
 <div id="home"><header><h1 id="h1"></h1><button id="lang">中文 / English</button></header>
-<h3 id="rh"></h3><div class="grid" id="recent"></div><h3 id="mh"></h3><div class="grid" id="marks"></div>
-<div id="pathrow"><button id="up"></button><button id="pick"></button><button id="again" hidden></button><h3 id="path"></h3></div><div class="grid" id="files"></div></div>
+<div id="rbox" hidden><h3 id="rh"></h3><div class="grid" id="recent"></div></div><h3 id="mh"></h3><div class="grid" id="marks"></div>
+<div id="pathrow"><button id="up"></button><button id="pick"></button><button id="again" hidden></button><h3 id="path"></h3><button id="fs"></button><button id="view"></button></div><div class="grid" id="files"></div></div>
 <div id="reader"><div id="bar"><button id="back"></button><span id="title"></span><span id="words"></span><select id="toc"></select><button id="find"></button><button id="dbl"></button><button id="theme"></button><button id="small">A−</button><button id="big">A+</button><select id="font"></select><select id="space"></select><label id="lmx"></label><input id="mx" type="number" min="0" max="400"><label id="lmy"></label><input id="my" type="number" min="0" max="300"><button id="full"></button></div>
 <div id="body"><iframe id="frame" sandbox="allow-same-origin"></iframe><div id="search" hidden><button id="qx">✕</button><input id="q"><div id="hits"></div></div></div><div id="num"></div></div>
+<div id="finder" hidden><div><button id="fx">✕</button><input id="fq"><div id="fhits"></div></div></div>
 <div id="note" hidden><div><button id="nx">✕</button><div id="ntext"></div></div></div>
 <script>
 const $=id=>document.getElementById(id), IMG=/\.(jpe?g|png|gif|webp|bmp|avif)$/i;
@@ -124,9 +128,12 @@ async function show(where={}){
     if(el.tagName==='IMG')el.src=u;else if(el.tagName==='LINK')el.href=u;else el.setAttribute('href',u),el.removeAttribute('xlink:href');
   }
   if(my!==seq)return;
+  for(const a of d.querySelectorAll('a[href],img'))if(isNote(a))for(const el of [a,...a.querySelectorAll('*')]){
+    el.style.setProperty('color','#d50000','important');el.style.setProperty('background','#ffd54f','important');el.style.setProperty('font-weight','bold','important')}
   const [bg,fg]=themes[cfg.theme], st=d.createElement('style');
   if(!isTV){$('body').style.padding=`${cfg.my??12}px ${cfg.mx??0}px`;$('body').style.background=bg}
   st.textContent=`html{overflow:hidden;background:${bg}}html::-webkit-scrollbar{display:none}body{line-height:1.8}body *{max-width:100%!important;box-sizing:border-box;overflow-wrap:anywhere}pre{white-space:pre-wrap!important}table{table-layout:fixed}img,svg{max-width:100%!important;max-height:100vh!important}`+(fg?`html,body{background:${bg}!important}body,body *{color:${fg}!important;background-color:transparent!important}`:'');
+  st.textContent+='::selection{background:#ff9800;color:#000}';
   st.textContent+=`body,body *{line-height:${[1.4,1.8,2.4][cfg.ls??1]}!important}`+(!isTV&&cfg.font?`body,body *{font-family:${cfg.font===1?"'DFKai-SB','標楷體',serif":"Consolas,'Microsoft JhengHei',monospace"}!important}`:'');
   d.head.append(st);
   frame.style.zoom=cfg.zoom/100;
@@ -163,7 +170,7 @@ async function openNote(el){
   $('ntext').textContent=text||T('找不到註解內容','Note not found');$('note').hidden=false;
 }
 const closeNote=()=>$('note').hidden=true;
-$('nx').onclick=closeNote;
+$('nx').onclick=closeNote;$('note').onclick=e=>{if(e.target===$('note'))closeNote()};
 async function countWords(c){
   let n=0;
   for(let i=0;i<c.book.spine.length;i++){
@@ -211,6 +218,7 @@ async function open(file,key){
 }
 function key(e){
   const k=e.key;
+  if(!$('finder').hidden){if(k==='Escape')$('finder').hidden=true;return}
   if(!$('note').hidden){if(k==='Escape')closeNote();e.preventDefault();return}
   if(sorting){const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[k];if(d)moveMark(d);else if(k==='Escape'||k==='Enter')endSort();e.preventDefault();return}
   if(!cur)return;
@@ -240,6 +248,7 @@ function applyLang(){
   $('q').placeholder=T('搜尋全書（Enter 下一筆）','Search book (Enter: next)');
   $('font').replaceChildren(...[T('預設字體','Default font'),T('標楷體','DFKai'),'Consolas'].map((n,i)=>new Option(n,i)));$('font').value=cfg.font||0;
   $('space').replaceChildren(...[T('行距小','Spacing S'),T('行距中','Spacing M'),T('行距大','Spacing L')].map((n,i)=>new Option(n,i)));$('space').value=cfg.ls??1;
+  $('fs').textContent=T('搜尋檔名','Find file');$('view').textContent=cfg.list?T('圖示檢視','Icon view'):T('清單檢視','List view');$('fq').placeholder=T('輸入檔名（含子資料夾）','File name (includes subfolders)');
   $('mx').value=cfg.mx??0;$('my').value=cfg.my??12;
 }
 let sorting=null;
@@ -284,8 +293,8 @@ async function render(){
     try{list=await scan(top.h,top.key)}catch{}
     $('path').textContent=top.key;
     const tools=[];
-    if(!isTV||stack.length>1){
-      const on=marks.some(m=>m.key===top.key);
+    const on=marks.some(m=>m.key===top.key);
+    if(!isTV||(stack.length>1&&!on)){
       tools.push(card(on?T('移除此捷徑','Unpin folder'):T('將此資料夾加入捷徑','Pin this folder'),on?'✕':'📌',async()=>{
         await store.set(on?marks.filter(m=>m.key!==top.key):[...marks,{h:top.h,key:top.key}]);render()}));
     }
@@ -297,7 +306,7 @@ async function render(){
     if(m.h.requestPermission&&await m.h.requestPermission()!=='granted')return;
     stack=isTV?[stack[0],m]:[m];$('again').hidden=true;render()})));
   const r=Object.keys(hist).filter(k=>all.has(k)&&!hist[k].hidden).sort((a,b)=>hist[b].time-hist[a].time).slice(0,6);
-  $('rh').hidden=!r.length;
+  $('rbox').hidden=!r.length||(isTV&&!home);$('files').classList.toggle('list',!isTV&&!!cfg.list);$('fs').hidden=$('view').hidden=!top;
   const clear=card(T('清空最近閱讀','Clear recent'),'🗑',()=>{for(const k in hist)hist[k].hidden=true;save('hist',hist);render()});
   $('recent').replaceChildren(...(r.length?[...r.map(k=>bookCard(all.get(k),k)),clear]:[]));
   if(isTV&&!cur)document.querySelector('.sorting,.card')?.focus();
@@ -311,6 +320,24 @@ function markCard(m,open){
   return b;
 }
 $('lang').onclick=()=>{cfg.lang=zh()?'en':'zh';save('cfg',cfg);applyLang();render()};
+// ---- 檢視切換、搜尋檔名 ----
+$('view').onclick=()=>{cfg.list=!cfg.list;save('cfg',cfg);applyLang();render()};
+let index=[],indexing=0;
+function listHits(){
+  const q=$('fq').value.trim().toLowerCase(),hits=q?index.filter(x=>x.h.name.toLowerCase().includes(q)):[];
+  $('fhits').replaceChildren(Object.assign(document.createElement('div'),{textContent:(indexing?T('掃描中… ','Scanning… '):'')+(q?T(`${hits.length} 筆`,`${hits.length} found`):'')}),...hits.slice(0,200).map(x=>{
+    const b=document.createElement('button');b.textContent=x.key;
+    b.onclick=async()=>{const file=await x.h.getFile();all.set(x.key,file);$('finder').hidden=true;open(file,x.key)};return b}));
+}
+$('fs').onclick=async()=>{
+  const top=stack.at(-1),my=++indexing;index=[];$('finder').hidden=false;$('fq').value='';$('fq').focus();listHits();
+  const walk=async(dir,prefix)=>{for await(const h of dir.values()){
+    if(my!==indexing||index.length>=5000)return;
+    if(h.kind==='directory')await walk(h,prefix+h.name+'/').catch(()=>{});else if(/\.epub$/i.test(h.name))index.push({h,key:prefix+h.name})}};
+  await walk(top.h,top.key).catch(()=>{});
+  if(my===indexing){indexing=0;listHits()}
+};
+$('fq').oninput=listHits;$('fx').onclick=()=>$('finder').hidden=true;
 const db=(mode,f)=>new Promise((ok,no)=>{const q=indexedDB.open('m',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=no;
   q.onsuccess=()=>{const r=f(q.result.transaction('s',mode).objectStore('s'));r.onsuccess=()=>ok(r.result);r.onerror=no}});
 let store={get:async()=>(await db('readonly',s=>s.get('marks')))||[],set:v=>db('readwrite',s=>s.put(v,'marks'))};
