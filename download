@@ -1,0 +1,5 @@
+android/out/
+*.jks
+*.apk
+node_modules/
+LampReader-win32-x64/
