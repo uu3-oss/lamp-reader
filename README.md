@@ -5,7 +5,7 @@
 本機 epub 小說閱讀器，支援 Windows x64 與 Android TV / Google TV。
 
 - 資料夾捷徑（長壓排序）、清空最近閱讀
-- 中文 / English、註解彈窗、行距三段
+- 中文 / English、註解彈窗、插圖總覽、行距三段
 - Windows：字體選擇、邊距調整、字數統計
 - 分頁閱讀、單/雙頁、5 種主題、字體 70%–415%
 - Windows：Ctrl+F 全書搜尋、點左右三分之一翻頁

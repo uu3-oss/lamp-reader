@@ -8,7 +8,7 @@ const rdir=path=>({name:path,async *values(){
   }}});
 const css=document.createElement('style');
 css.textContent=`header button:not(#lang):not(#size),#pathrow button,#bar,#search{display:none!important}iframe{margin:0}.card:focus .cv{outline:5px solid #B4682E}.card div:nth-child(2){margin-top:10px}
-.sz0 .card{width:105px}.sz0 .cv{height:147px;font-size:30px}.sz2 .card{width:205px}.sz2 .cv{height:287px;font-size:56px}#num{display:none}#size:focus,#lang:focus{outline:4px solid #B4682E}#menu{position:fixed;left:25%;width:50%;top:3%;max-height:84%;overflow:auto;padding:8px;background:#eef4f6;color:#111;border-radius:8px;box-shadow:0 8px 30px #000a}
+.sz0 .card{width:105px}.sz0 .cv{height:147px;font-size:30px}.sz2 .card{width:205px}.sz2 .cv{height:287px;font-size:56px}#gx{display:none}#glist .g:focus{border-width:6px}#num{display:none}#size:focus,#lang:focus{outline:4px solid #B4682E}#menu{position:fixed;left:25%;width:50%;top:3%;max-height:84%;overflow:auto;padding:8px;background:#eef4f6;color:#111;border-radius:8px;box-shadow:0 8px 30px #000a}
 #menu div{padding:3px 14px;font-size:14px;line-height:20px}#menu .hd{font-weight:bold;border-bottom:1px solid #999;margin-bottom:4px}#menu .on{background:#B4682E;color:#fff}#menu .sorting{background:#e53935}#nx{display:none}
 #ask{position:fixed;left:32%;top:30%;width:36%;background:#eef4f6;color:#111;border-radius:10px;padding:12px;box-shadow:0 0 0 100vmax #0008;z-index:9}#ask div{padding:10px 14px;border-radius:6px}#ask .on{background:#B4682E;color:#fff}
 #toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 20px;border-radius:8px}
@@ -35,9 +35,10 @@ const ITEMS={
   jump:()=>act(T('跳頁','Go to page'),`◀ ${cur.page+1}/${cur.pages} ▶`,null,d=>go(cur.page+d*5)),
   chap:()=>act(T('章節','Chapter'),`◀ ${cur.pos+1}/${cur.book.spine.length} ▶`,null,d=>{if(cur.book.spine[cur.pos+d]){cur.pos+=d;show()}}),
   zoom:()=>act(T('字體大小','Font size'),`◀ ${cfg.zoom}% ▶`,null,d=>reflow(()=>cfg.zoom=Math.max(70,Math.min(415,cfg.zoom+d*15)))),
-  fx:()=>{const f=d=>{cfg.fx=((cfg.fx||0)+d+5)%5;save('cfg',cfg)};return act(T('轉場','Transition'),[T('無','None'),T('插入','Slide in'),T('落下','Fall'),T('淡出','Fade'),T('頁面捲曲','Page curl')][cfg.fx||0],()=>f(1),f)},
-  space:()=>act(T('行距','Line spacing'),[T('小','S'),T('中','M'),T('大','L')][cfg.ls??1],cyc('ls',3,1),cyc('ls',3,1)),
-  theme:()=>act(T('主題','Theme'),(zh()?['日間','夜間','護眼','純黑','低對比']:['Day','Night','Sepia','Black','Dim'])[cfg.theme],cyc('theme',5,0),cyc('theme',5,0)),
+  fx:()=>{const f=d=>{cfg.fx=((cfg.fx||0)+d+6)%6;save('cfg',cfg)};return act(T('轉場','Transition'),`◀ ${fxNames()[cfg.fx||0]} ▶`,()=>f(1),f)},
+  space:()=>act(T('行距','Line spacing'),`◀ ${[T('小','S'),T('中','M'),T('大','L')][cfg.ls??1]} ▶`,cyc('ls',3,1),cyc('ls',3,1)),
+  theme:()=>act(T('主題','Theme'),`◀ ${themeNames()[cfg.theme]} ▶`,cyc('theme',4,0),cyc('theme',4,0)),
+  gallery:()=>act(T('插圖','Images'),'',()=>{shut();gallery()}),
   dbl:()=>act(T('版面','Layout'),cfg.dbl?T('雙頁','2 pages'):T('單頁','1 page'),()=>reflow(()=>cfg.dbl=!cfg.dbl)),
   pn:()=>act(T('頁碼','Page number'),onoff(cfg.pn!==false),()=>{cfg.pn=cfg.pn===false;save('cfg',cfg)}),
   clock:()=>act(T('時間','Clock'),onoff(cfg.clock),()=>{cfg.clock=!cfg.clock;save('cfg',cfg)}),
@@ -79,7 +80,7 @@ async function tvSearch(){
   M=found;isMain=false;order=false;sel=0;document.body.append(menu);draw();
 }
 function move(dir){
-  const list=[...document.querySelectorAll('.card,#lang,#size')].filter(x=>x.offsetParent), a=document.activeElement;
+  const list=[...document.querySelectorAll($('gal').hidden?'.card,#lang,#size':'#gal .g')].filter(x=>x.offsetParent), a=document.activeElement;
   if(!list.includes(a))return list[0]?.focus();
   const r=a.getBoundingClientRect(),[dx,dy]={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[dir];
   let best,score=1e9;
@@ -107,6 +108,10 @@ window.tvKey=k=>{
   if(ask){askKey(k);return}
   const dir={left:-1,up:-1,right:1,down:1}[k];
   if(!$('note').hidden){if(k==='ok'||k==='back')closeNote();else if(dir)$('ntext').scrollBy(0,dir*120);return}
+  if(!$('gal').hidden){
+    if(k==='back')closeGallery();else if(k==='ok')document.activeElement.click?.();else if(k!=='menu'&&k!=='long')move(k);
+    return;
+  }
   if(!cur){
     const a=document.activeElement;
     if(sorting){if(dir)moveMark(dir);else endSort()}

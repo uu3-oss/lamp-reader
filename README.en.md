@@ -5,7 +5,7 @@
 A local epub novel reader for Windows x64 and Android TV / Google TV.
 
 - Pinned folders (long-press to reorder), recently read, 中文 / English
-- Paged reading, one or two pages, 5 themes, 3 line spacings, footnote popups
+- Paged reading, one or two pages, 5 themes, 3 line spacings, footnote popups, image gallery
 - Windows: full-text search, fonts, margins, word count
 - TV: OK opens the menu; long-press OK selects footnotes on the page; long-press a menu item to reorder
 

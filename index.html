@@ -22,13 +22,16 @@ progress{width:100%;height:4px;accent-color:#B4682E}
 #files.list{flex-direction:column;flex-wrap:nowrap;gap:4px}#files.list .card{width:100%;display:flex;align-items:center;gap:12px}#files.list .cv{width:36px;height:48px;flex:none;font-size:18px}#files.list .card div:nth-child(2){height:auto;margin:0;flex:1}#files.list progress{width:120px}
 #finder{position:fixed;inset:0;background:#0008;display:flex;justify-content:center;align-items:flex-start;padding-top:8vh;z-index:8}#finder[hidden]{display:none}#finder>div{background:#F5F0E6;border-radius:12px;padding:12px;width:min(640px,85%);display:flex;flex-direction:column;gap:8px}#fx{align-self:flex-end}#fq{padding:10px;font-size:16px}#fhits{max-height:60vh;overflow:auto}#fhits button{display:block;width:100%;text-align:left;margin:4px 0}
 #ctx{position:fixed;z-index:10;background:#FBF8F1;border:1px solid #B4682E;border-radius:10px;padding:4px;box-shadow:0 4px 16px #0005}
+#gal{position:fixed;inset:0;z-index:8;background:#F5F0E6;color:#2B2622;overflow:auto;padding:16px}#gal[hidden]{display:none}#gx{float:right}#glist{display:flex;flex-wrap:wrap;gap:14px}
+#glist .g{width:170px;height:220px;padding:4px;border-radius:8px;background:#ddd center/contain no-repeat;border:3px solid #E2D9C8}#glist .g:focus,#glist .g:hover{border-color:#e53935}
 </style>
 <div id="home"><header><h1 id="h1"></h1><button id="size" hidden></button><button id="lang">中文 / English</button></header>
 <div id="rbox" hidden><h3 id="rh"></h3><div class="grid" id="recent"></div></div><h3 id="mh"></h3><div class="grid" id="marks"></div>
 <div id="pathrow"><button id="up"></button><button id="pick"></button><button id="again" hidden></button><h3 id="path"></h3><button id="fs"></button><button id="view"></button></div><div class="grid" id="files"></div></div>
-<div id="reader"><div id="bar"><button id="back"></button><span id="title"></span><span id="words"></span><select id="toc"></select><button id="find"></button><button id="dbl"></button><button id="theme"></button><button id="small">A−</button><button id="big">A+</button><select id="font"></select><select id="space"></select><select id="fx2"></select><label id="lmx"></label><input id="mx" type="number" min="0" max="400"><label id="lmy"></label><input id="my" type="number" min="0" max="300"><button id="full"></button></div>
+<div id="reader"><div id="bar"><button id="back"></button><span id="title"></span><span id="words"></span><select id="toc"></select><button id="find"></button><button id="dbl"></button><select id="theme"></select><button id="gbtn"></button><button id="small">A−</button><button id="big">A+</button><select id="font"></select><select id="space"></select><select id="fx2"></select><label id="lmx"></label><input id="mx" type="number" min="0" max="400"><label id="lmy"></label><input id="my" type="number" min="0" max="300"><button id="full"></button></div>
 <div id="body"><iframe id="frame" sandbox="allow-same-origin"></iframe><div id="search" hidden><button id="qx">✕</button><input id="q"><div id="hits"></div></div></div><div id="num"></div></div>
 <div id="finder" hidden><div><button id="fx">✕</button><input id="fq"><div id="fhits"></div></div></div>
+<div id="gal" hidden><button id="gx">✕</button><h3 id="gt"></h3><div id="glist"></div></div>
 <div id="note" hidden><div><button id="nx">✕</button><div id="ntext"></div></div></div>
 <script>
 const $=id=>document.getElementById(id), IMG=/\.(jpe?g|png|gif|webp|bmp|avif)$/i;
@@ -81,7 +84,10 @@ let cur, urls=[], seq=0;
 const url=b=>{const u=URL.createObjectURL(b);urls.push(u);return u};
 const free=()=>{urls.forEach(URL.revokeObjectURL);urls=[]};
 const PAD=28,GAP=56,frame=$('frame');
-const themes=[['#fff',''],['#121212','#c9c9c9'],['#f4ecd8','#5b4636'],['#000','#b0b0b0'],['#2e2e2e','#a8a8a8']];
+const themes=[['#000','#b0b0b0'],['#2e2e2e','#a8a8a8'],['#fff',''],['#f4ecd8','#5b4636']]; // 純黑、低對比、日間、護眼
+if(cfg.th!==2){cfg.theme=[2,0,3,0,1][cfg.theme]??2;cfg.th=2;save('cfg',cfg)} // 舊版主題編號轉換
+const themeNames=()=>[T('純黑','Black'),T('低對比','Dim'),T('日間','Day'),T('護眼','Sepia')];
+const fxNames=()=>[T('無','None'),T('插入','Slide in'),T('落下','Fall'),T('淡出','Fade'),T('頁面捲曲','Page curl'),T('軌道','Orbit')];
 // 本章各頁：CSS 多欄排版，用 transform 平移翻頁（同原版）
 function go(n){
   cur.page=Math.max(0,Math.min(cur.pages-1,n));
@@ -114,7 +120,8 @@ function paginate(where){
   const full=Math.floor(root.getBoundingClientRect().width), H=Math.floor(root.clientHeight), per=cfg.dbl?2:1, col=Math.floor((full-PAD*2-GAP*(per-1))/per), W=col*per+GAP*(per-1)+PAD*2;
   fix(b,{margin:'0',padding:`0 ${PAD}px`,border:'0','box-sizing':'border-box',width:W+'px','min-width':'0','max-width':'none',height:H+'px','min-height':'0','max-height':'none',overflow:'visible',position:'static',float:'none',display:'block','writing-mode':'horizontal-tb','column-count':'auto','column-width':col+'px','column-gap':GAP+'px','column-fill':'auto',transform:'none'});
   cur.step=per*(col+GAP);cur.pages=Math.max(1,Math.ceil(Math.round((b.scrollWidth-PAD+GAP)/(col+GAP))/per));
-  go(where.hit?locate(...where.hit):where.last?cur.pages-1:Math.round((where.ratio||0)*cur.pages));
+  const pic=where.img!=null&&b.querySelectorAll('img,image')[where.img];
+  go(pic?Math.floor((pic.getBoundingClientRect().left-b.getBoundingClientRect().left)/cur.step):where.hit?locate(...where.hit):where.last?cur.pages-1:Math.round((where.ratio||0)*cur.pages));
 }
 async function show(where={}){
   const my=++seq,c=cur;
@@ -150,7 +157,8 @@ function animate(d){
   const k=[null,[{transform:`translateX(${d*100}%)`},{transform:'none'}],
     [{transform:'perspective(1200px) translateY(-100%) rotateX(45deg)'},{transform:'none'}],
     [{opacity:0},{opacity:1}],
-    [{transform:curl+`${-d*85}deg)`},{transform:curl+'0deg)'}]][cfg.fx||0];
+    [{transform:curl+`${-d*85}deg)`},{transform:curl+'0deg)'}],
+    [{transform:`perspective(1400px) translateX(${d*100}%) rotateY(${d*60}deg)`},{transform:'perspective(1400px) translateX(0) rotateY(0deg)'}]][cfg.fx||0];
   if(!k)return;
   $('frame').style.transformOrigin=d>0?'left center':'right center';$('frame').animate(k,{duration:380,easing:'ease-out'});
 }
@@ -192,6 +200,31 @@ async function countWords(c){
   }
   $('words').textContent=T(`全書 ${n.toLocaleString()} 字`,`${n.toLocaleString()} words`);
 }
+// ---- 插圖總覽 ----
+let galURLs=[];
+function closeGallery(){$('gal').hidden=true;$('glist').replaceChildren();galURLs.forEach(URL.revokeObjectURL);galURLs=[]}
+async function gallery(){
+  const c=cur;closeGallery();$('gal').hidden=false;$('gt').textContent=T('讀取插圖中…','Loading images…');
+  const lazy=new IntersectionObserver(es=>es.forEach(async e=>{
+    if(!e.isIntersecting)return;lazy.unobserve(e.target);
+    const b=await c.book.z.blob(e.target.dataset.n,mime(e.target.dataset.n));if(!b||!e.target.isConnected)return;
+    const u=URL.createObjectURL(b);galURLs.push(u);e.target.style.backgroundImage=`url(${u})`}));
+  let count=0;
+  for(let i=0;i<c.book.spine.length;i++){
+    const path=c.book.spine[i],els=xml(await c.book.z.text(path),'text/html').querySelectorAll('img,image');
+    if(cur!==c||$('gal').hidden)return;
+    els.forEach((el,k)=>{
+      const r=refOf(el);if(!r||r.startsWith('data:'))return;
+      const n=join(path,r);if(!(c.book.z.size(n)>5000))return; // 略過外字等小圖
+      const b=document.createElement('button');b.className='g';b.dataset.n=n;
+      b.onclick=()=>{closeGallery();c.pos=i;show({img:k})};
+      $('glist').append(b);lazy.observe(b);
+      if(!count++&&isTV)b.focus();
+    });
+  }
+  $('gt').textContent=count?T(`本書插圖 ${count} 張`,`${count} images`):T('本書沒有插圖','No images in this book');
+}
+$('gbtn').onclick=gallery;$('gx').onclick=closeGallery;
 let wheelAt=0;
 const wheel=e=>{if(Date.now()-wheelAt>200&&e.deltaY){wheelAt=Date.now();turn(e.deltaY>0?1:-1)}};
 async function search(){
@@ -230,6 +263,7 @@ async function open(file,key){
 }
 function key(e){
   const k=e.key;
+  if(!$('gal').hidden){if(k==='Escape')closeGallery();return}
   if(!$('finder').hidden){if(k==='Escape')$('finder').hidden=true;return}
   if(!$('note').hidden){if(k==='Escape')closeNote();e.preventDefault();return}
   if(sorting){const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[k];if(d)moveMark(d);else if(k==='Escape'||k==='Enter')endSort();e.preventDefault();return}
@@ -241,11 +275,11 @@ function key(e){
   else return;
   e.preventDefault();
 }
-function close_(){cur=null;seq++;free();closeNote();frame.srcdoc='';$('reader').style.display='none';render()}
+function close_(){cur=null;seq++;free();closeGallery();closeNote();frame.srcdoc='';$('reader').style.display='none';render()}
 onkeydown=key;
 $('back').onclick=close_;$('toc').onchange=()=>{cur.pos=+$('toc').value;show()};
 const set=(id,f)=>$(id).onclick=()=>{const ratio=cur.page/cur.pages||0;f();save('cfg',cfg);show({ratio})};
-set('dbl',()=>cfg.dbl=!cfg.dbl);set('theme',()=>cfg.theme=(cfg.theme+1)%5);
+set('dbl',()=>cfg.dbl=!cfg.dbl);$('theme').onchange=()=>{const ratio=cur.page/cur.pages||0;cfg.theme=+$('theme').value;save('cfg',cfg);show({ratio})};
 set('small',()=>cfg.zoom=Math.max(70,cfg.zoom-15));set('big',()=>cfg.zoom=Math.min(415,cfg.zoom+15));
 let rt;onresize=()=>{if(!cur?.pages)return;const ratio=cur.page/cur.pages;clearTimeout(rt);rt=setTimeout(()=>show({ratio}),200)};
 $('qx').onclick=()=>find(false);
@@ -256,12 +290,12 @@ for(const [id,max] of [['mx',400],['my',300]])$(id).onchange=()=>{const ratio=cu
 function applyLang(){
   const set=(id,a,b)=>$(id).textContent=T(a,b);
   set('h1','我的書庫','My Library');set('rh','最近閱讀','Recently read');set('mh','資料夾捷徑','Pinned folders');set('up','上一層','Up');set('pick','選擇資料夾','Choose folder');set('again','重新開啟上次資料夾','Reopen last folder');
-  set('back','← 書庫','← Library');set('find','搜尋','Search');set('dbl','單/雙頁','1/2 pages');set('theme','主題','Theme');set('full','全螢幕','Fullscreen');set('lmx','左右邊距','Side margin');set('lmy','上下邊距','Top margin');
+  set('back','← 書庫','← Library');set('find','搜尋','Search');set('dbl','單/雙頁','1/2 pages');$('theme').replaceChildren(...themeNames().map((n,i)=>new Option(n,i)));$('theme').value=cfg.theme;set('gbtn','插圖','Images');set('full','全螢幕','Fullscreen');set('lmx','左右邊距','Side margin');set('lmy','上下邊距','Top margin');
   if(!stack.length)set('path','請先選擇放 epub 的資料夾','Choose a folder with epub files');
   $('q').placeholder=T('搜尋全書（Enter 下一筆）','Search book (Enter: next)');
   $('font').replaceChildren(...[T('預設字體','Default font'),T('標楷體','DFKai'),'Consolas'].map((n,i)=>new Option(n,i)));$('font').value=cfg.font||0;
   $('space').replaceChildren(...[T('行距小','Spacing S'),T('行距中','Spacing M'),T('行距大','Spacing L')].map((n,i)=>new Option(n,i)));$('space').value=cfg.ls??1;
-  $('fx2').replaceChildren(...[T('轉場：無','No transition'),T('插入','Slide in'),T('落下','Fall'),T('淡出','Fade'),T('頁面捲曲','Page curl')].map((n,i)=>new Option(n,i)));$('fx2').value=cfg.fx||0;
+  $('fx2').replaceChildren(...fxNames().map((n,i)=>new Option(T('轉場：','Transition: ')+n,i)));$('fx2').value=cfg.fx||0;
   $('fs').textContent=T('搜尋檔名','Find file');$('view').textContent=cfg.list?T('圖示檢視','Icon view'):T('清單檢視','List view');$('fq').placeholder=T('輸入檔名（含子資料夾）','File name (includes subfolders)');
   $('mx').value=cfg.mx??0;$('my').value=cfg.my??12;
 }
@@ -349,11 +383,19 @@ function markCard(m,open){
   const b=card(m.key.split('/').filter(Boolean).pop(),'📌',()=>{if(held)return held=false;if(sorting)return endSort();open()});
   b.dataset.mark=m.key;if(sorting===m.key)b.classList.add('sorting');
   if(!isTV){
-    b.draggable=true;
-    b.ondragstart=e=>e.dataTransfer.setData('text/plain',m.key);
-    b.ondragover=e=>e.preventDefault();
-    b.ondrop=async e=>{e.preventDefault();const list=await store.get(),from=list.findIndex(x=>x.key===e.dataTransfer.getData('text/plain')),to=list.findIndex(x=>x.key===m.key);
-      if(from<0||to<0)return;list.splice(to,0,...list.splice(from,1));await store.set(list);render()};
+    // 用指標事件拖曳排序（按鈕的原生拖放不可靠）
+    b.style.userSelect='none';
+    b.onpointerdown=e=>{
+      if(e.button)return;held=false;const x=e.clientX,y=e.clientY;let moved=false;
+      const move=ev=>{if(Math.hypot(ev.clientX-x,ev.clientY-y)>8){moved=true;b.classList.add('sorting')}};
+      const up=async ev=>{
+        removeEventListener('pointermove',move);removeEventListener('pointerup',up);
+        if(!moved)return;held=true;
+        const key=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-mark]')?.dataset.mark,list=await store.get();
+        const from=list.findIndex(v=>v.key===m.key),to=list.findIndex(v=>v.key===key);
+        if(from>=0&&to>=0){list.splice(to,0,...list.splice(from,1));await store.set(list)}
+        render()};
+      addEventListener('pointermove',move);addEventListener('pointerup',up)};
     b.oncontextmenu=e=>{e.preventDefault();document.getElementById('ctx')?.remove();
       const menu=document.createElement('div'),del=document.createElement('button');menu.id='ctx';del.textContent=T('移除捷徑','Remove pin');
       menu.style.left=e.clientX+'px';menu.style.top=e.clientY+'px';menu.append(del);document.body.append(menu);
