@@ -132,7 +132,8 @@ async function show(where={}){
   for(const a of d.querySelectorAll('a[href],img'))if(isNote(a))for(const el of [a,...a.querySelectorAll('*')]){
     el.style.setProperty('color','#d50000','important');el.style.setProperty('background','#ffd54f','important');el.style.setProperty('font-weight','bold','important')}
   const [bg,fg]=themes[cfg.theme], st=d.createElement('style');
-  if(!isTV){$('body').style.padding=`${cfg.my??12}px ${cfg.mx??0}px`;$('body').style.background=bg}
+  $('reader').style.background=$('body').style.background=$('frame').style.background=bg;
+  if(!isTV)$('body').style.padding=`${cfg.my??12}px ${cfg.mx??0}px`;
   st.textContent=`html{overflow:hidden;background:${bg}}html::-webkit-scrollbar{display:none}body{line-height:1.8}body *{max-width:100%!important;box-sizing:border-box;overflow-wrap:anywhere}pre{white-space:pre-wrap!important}table{table-layout:fixed}img,svg{max-width:100%!important;max-height:100vh!important}`+(fg?`html,body{background:${bg}!important}body,body *{color:${fg}!important;background-color:transparent!important}`:'');
   st.textContent+='::selection{background:#ff9800;color:#000}';
   st.textContent+=`body,body *{line-height:${[1.4,1.8,2.4][cfg.ls??1]}!important}`+(!isTV&&cfg.font?`body,body *{font-family:${cfg.font===1?"'DFKai-SB','標楷體',serif":"Consolas,'Microsoft JhengHei',monospace"}!important}`:'');
@@ -149,7 +150,7 @@ function animate(d){
   const k=[null,[{transform:`translateX(${d*100}%)`},{transform:'none'}],
     [{transform:'perspective(1200px) translateY(-100%) rotateX(45deg)'},{transform:'none'}],
     [{opacity:0},{opacity:1}],
-    [{transform:curl+`${-d*85}deg)`,filter:'brightness(.45)'},{transform:curl+'0deg)',filter:'none'}]][cfg.fx||0];
+    [{transform:curl+`${-d*85}deg)`},{transform:curl+'0deg)'}]][cfg.fx||0];
   if(!k)return;
   $('frame').style.transformOrigin=d>0?'left center':'right center';$('frame').animate(k,{duration:380,easing:'ease-out'});
 }
@@ -314,8 +315,9 @@ async function render(){
     $('files').replaceChildren(...tools,...list.dirs.map(d=>card(d.h.name,'📁',()=>{stack.push({h:d.h,key:d.key+'/'});render()})),...list.files.map(f=>bookCard(f.file,f.key)));
   }
   const home=stack.length<2;
-  $('mh').hidden=!(home&&marks.length);
-  $('marks').replaceChildren(...(home?marks:[]).map(m=>markCard(m,async()=>{
+  const pins=!isTV||home; // Windows 進到任何資料夾都保留捷徑列
+  $('mh').hidden=!(pins&&marks.length);
+  $('marks').replaceChildren(...(pins?marks:[]).map(m=>markCard(m,async()=>{
     if(m.h.requestPermission&&await m.h.requestPermission()!=='granted')return;
     stack=isTV?[stack[0],m]:[m];$('again').hidden=true;render()})));
   // Windows 剛開啟時還沒掃描資料夾：用已記住的資料夾找回最近閱讀的檔案
@@ -383,7 +385,8 @@ const db=(mode,f)=>new Promise((ok,no)=>{const q=indexedDB.open('m',1);q.onupgra
   q.onsuccess=()=>{const r=f(q.result.transaction('s',mode).objectStore('s'));r.onsuccess=()=>ok(r.result);r.onerror=no}});
 let store={get:async()=>(await db('readonly',s=>s.get('marks')))||[],set:v=>db('readwrite',s=>s.put(v,'marks'))};
 const use=h=>{stack=[{h,key:h.name+'/'}];$('again').hidden=true;render()};
-$('pick').onclick=async()=>{try{const h=await showDirectoryPicker();await db('readwrite',s=>s.put(h,'root'));use(h)}catch(e){if(e.name!=='AbortError')alert(e.message)}};
+let picking=false;
+$('pick').onclick=async()=>{if(picking)return;picking=true;try{const h=await showDirectoryPicker();await db('readwrite',s=>s.put(h,'root'));use(h)}catch(e){if(e.name!=='AbortError'&&!/already active/.test(e.message))alert(e.message)}finally{picking=false}};
 $('up').onclick=()=>{stack.pop();render()};
 db('readonly',s=>s.get('root')).then(h=>{if(h){$('again').hidden=false;$('again').onclick=async()=>{if(await h.requestPermission()==='granted')use(h)}}});
 applyLang();render();
