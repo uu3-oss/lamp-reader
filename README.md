@@ -1,5 +1,5 @@
 # 書燈 LampReader
-
+download: https://github.com/uu3-oss/lamp-reader/releases
 [English](README.en.md)
 
 本機 epub 小說閱讀器，支援 Windows x64 與 Android TV / Google TV。
