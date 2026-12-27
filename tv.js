@@ -8,7 +8,7 @@ const rdir=path=>({name:path,async *values(){
   }}});
 const css=document.createElement('style');
 css.textContent=`header button:not(#lang):not(#size),#pathrow button,#bar,#search{display:none!important}iframe{margin:0}.card:focus .cv{outline:5px solid #B4682E}.card div:nth-child(2){margin-top:10px}
-.sz0 .card{width:105px}.sz0 .cv{height:147px;font-size:30px}.sz2 .card{width:205px}.sz2 .cv{height:287px;font-size:56px}#gx{display:none}#glist .g:focus{border-width:6px}#num{display:none}#size:focus,#lang:focus{outline:4px solid #B4682E}#menu{position:fixed;left:25%;width:50%;top:3%;max-height:84%;overflow:auto;padding:8px;background:#eef4f6;color:#111;border-radius:8px;box-shadow:0 8px 30px #000a}
+.sz0 .card{width:105px}.sz0 .cv{height:147px;font-size:30px}.sz2 .card{width:205px}.sz2 .cv{height:287px;font-size:56px}#gx{display:none}#glist .g:focus{border-width:6px}#seek{display:none}#num{display:none}#size:focus,#lang:focus{outline:4px solid #B4682E}#menu{position:fixed;left:25%;width:50%;top:3%;max-height:84%;overflow:auto;padding:8px;background:#eef4f6;color:#111;border-radius:8px;box-shadow:0 8px 30px #000a}
 #menu div{padding:3px 14px;font-size:14px;line-height:20px}#menu .hd{font-weight:bold;border-bottom:1px solid #999;margin-bottom:4px}#menu .on{background:#B4682E;color:#fff}#menu .sorting{background:#e53935}#nx{display:none}
 #ask{position:fixed;left:32%;top:30%;width:36%;background:#eef4f6;color:#111;border-radius:10px;padding:12px;box-shadow:0 0 0 100vmax #0008;z-index:9}#ask div{padding:10px 14px;border-radius:6px}#ask .on{background:#B4682E;color:#fff}
 #toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 20px;border-radius:8px}
@@ -37,6 +37,8 @@ const ITEMS={
   zoom:()=>act(T('字體大小','Font size'),`◀ ${cfg.zoom}% ▶`,null,d=>reflow(()=>cfg.zoom=Math.max(70,Math.min(415,cfg.zoom+d*15)))),
   fx:()=>{const f=d=>{cfg.fx=((cfg.fx||0)+d+6)%6;save('cfg',cfg)};return act(T('轉場','Transition'),`◀ ${fxNames()[cfg.fx||0]} ▶`,()=>f(1),f)},
   space:()=>act(T('行距','Line spacing'),`◀ ${[T('小','S'),T('中','M'),T('大','L')][cfg.ls??1]} ▶`,cyc('ls',3,1),cyc('ls',3,1)),
+  margin:()=>act(T('邊距','Margin'),`◀ ${[T('小','S'),T('中','M'),T('大','L')][cfg.mg??0]} ▶`,cyc('mg',3,0),cyc('mg',3,0)),
+  font:()=>act(T('字體','Font'),`◀ ${fontName(cfg.fontFile)} ▶`,()=>nextFont(1),nextFont),
   theme:()=>act(T('主題','Theme'),`◀ ${themeNames()[cfg.theme]} ▶`,cyc('theme',4,0),cyc('theme',4,0)),
   gallery:()=>act(T('插圖','Images'),'',()=>{shut();gallery()}),
   dbl:()=>act(T('版面','Layout'),cfg.dbl?T('雙頁','2 pages'):T('單頁','1 page'),()=>reflow(()=>cfg.dbl=!cfg.dbl)),
@@ -79,6 +81,21 @@ async function tvSearch(){
   if(!found.length)return toast(T('找不到','Not found'));
   M=found;isMain=false;order=false;sel=0;document.body.append(menu);draw();
 }
+// ---- 使用者字型：內部儲存或 USB 最外層的 fonts 資料夾 ----
+let fontList=[],fontCache={};
+async function loadFonts(){try{fontList=await(await api('fonts',{})).json()}catch{fontList=[]}draw()}
+function tvFont(path){
+  return fontCache[path]??=(async()=>{
+    try{const n=(await(await api('stat',{p:path})).json()).s;if(!(n>0))throw 0;
+      return URL.createObjectURL(await(await api('read',{p:path,o:0,n})).blob())}
+    catch{delete fontCache[path];return null}
+  })();
+}
+const fontName=p=>fontList.includes(p)?p.split('/').pop().replace(/\.\w+$/,''):T('預設','Default');
+function nextFont(d){
+  const all=['',...fontList],i=Math.max(0,all.indexOf(cfg.fontFile||''));
+  reflow(()=>cfg.fontFile=all[(i+d+all.length)%all.length]);
+}
 function move(dir){
   const list=[...document.querySelectorAll($('gal').hidden?'.card,#lang,#size':'#gal .g')].filter(x=>x.offsetParent), a=document.activeElement;
   if(!list.includes(a))return list[0]?.focus();
@@ -90,19 +107,23 @@ function move(dir){
 }
 let ask=null;
 function drawAsk(){
-  ask.box.replaceChildren(...[ask.title,T('移除捷徑','Remove pin'),T('調整順序','Reorder'),T('取消','Cancel')].map((t,i)=>Object.assign(document.createElement('div'),{textContent:t,className:i&&i-1===ask.sel?'on':''})));
+  ask.box.replaceChildren(...[ask.title,...ask.items.map(x=>x[0])].map((t,i)=>Object.assign(document.createElement('div'),{textContent:t,className:i&&i-1===ask.sel?'on':''})));
 }
-function askPin(key){
-  ask={key,sel:2,title:key.split('/').filter(Boolean).pop(),box:Object.assign(document.createElement('div'),{id:'ask'})};
+function openAsk(key,items){
+  items=[...items,[T('取消','Cancel'),()=>{}]];
+  ask={items,sel:items.length-1,title:key.split('/').filter(Boolean).pop(),box:Object.assign(document.createElement('div'),{id:'ask'})};
   document.body.append(ask.box);drawAsk();
 }
-async function askKey(k){
-  if(k==='up'||k==='down'){ask.sel=(ask.sel+(k==='up'?2:1))%3;return drawAsk()}
+const askPin=key=>openAsk(key,[
+  [T('移除捷徑','Remove pin'),async()=>{await store.set((await store.get()).filter(m=>m.key!==key));render()}],
+  [T('調整順序','Reorder'),()=>{sorting=key;render()}]]);
+const askRecent=key=>openAsk(key,[[T('從最近閱讀移除','Remove from recent'),()=>removeRecent(key)]]);
+function askKey(k){
+  const n=ask.items.length;
+  if(k==='up'||k==='down'){ask.sel=(ask.sel+(k==='up'?n-1:1))%n;return drawAsk()}
   if(k!=='ok'&&k!=='back')return;
-  const {key,sel:choice,box}=ask;ask=null;box.remove();
-  if(k==='back'||choice===2)return;
-  if(choice===0)await store.set((await store.get()).filter(m=>m.key!==key));else sorting=key;
-  render();
+  const {items,sel,box}=ask;ask=null;box.remove();
+  if(k==='ok')items[sel][1]();
 }
 window.tvKey=k=>{
   if(ask){askKey(k);return}
@@ -115,7 +136,7 @@ window.tvKey=k=>{
   if(!cur){
     const a=document.activeElement;
     if(sorting){if(dir)moveMark(dir);else endSort()}
-    else if(k==='long'){if(a.dataset.mark)askPin(a.dataset.mark);else a.click?.()}
+    else if(k==='long'){if(a.dataset.mark)askPin(a.dataset.mark);else if(a.dataset.recent)askRecent(a.dataset.recent);else a.click?.()}
     else if(k==='ok')a.click?.();
     else if(k==='back'){if(stack.length<2)return 'exit';stack.pop();render()}
     else if(k!=='menu')move(k);
@@ -129,7 +150,7 @@ window.tvKey=k=>{
     if(k==='left'||k==='up')turn(-1);else if(k==='right'||k==='down')turn(1);
     else if(k==='back')close_();
     else if(k==='long')noteMode();
-    else{M=[];isMain=true;sel=0;document.body.append(menu);draw()}
+    else{M=[];isMain=true;sel=0;document.body.append(menu);draw();loadFonts()}
     return;
   }
   if(order){

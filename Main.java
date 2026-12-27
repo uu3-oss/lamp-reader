@@ -61,6 +61,19 @@ public class Main extends Activity {
                 if (!f.getName().startsWith(".")) a.put(new JSONObject().put("n", f.getName()).put("d", f.isDirectory()).put("s", f.length()));
             return json(a);
         }
+        if (c.equals("/fonts")) {
+            JSONArray a = new JSONArray();
+            for (File dir : getExternalFilesDirs(null)) {
+                if (dir == null) continue;
+                String path = dir.getAbsolutePath();
+                int i = path.indexOf("/Android/");
+                if (i < 0) continue;
+                File[] list = new File(path.substring(0, i), "fonts").listFiles();
+                if (list != null) for (File f : list)
+                    if (!f.getName().startsWith(".") && f.getName().toLowerCase().matches(".*\\.(ttf|otf|woff2?)")) a.put(f.getAbsolutePath());
+            }
+            return json(a);
+        }
         if (c.equals("/stat")) return json(new JSONObject().put("s", new File(p).length()));
         if (c.equals("/read")) {
             byte[] b = new byte[Integer.parseInt(u.getQueryParameter("n"))];

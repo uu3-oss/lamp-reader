@@ -1,5 +1,4 @@
 # 書燈 LampReader
-download: https://github.com/uu3-oss/lamp-reader/releases
 
 [English](README.en.md)
 
@@ -11,6 +10,10 @@ download: https://github.com/uu3-oss/lamp-reader/releases
 - 分頁閱讀、單/雙頁、5 種主題、字體 70%–415%
 - Windows：Ctrl+F 全書搜尋、點左右三分之一翻頁
 - TV：OK 鍵開選單，顯示本章頁數、全書百分比與時間
+
+## TV 自訂字型
+
+在內部儲存或 USB 最外層建立 `fonts` 資料夾，放入 `.ttf`、`.otf`、`.woff`、`.woff2`。
 
 ## 建置
 

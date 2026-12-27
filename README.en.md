@@ -9,6 +9,10 @@ A local epub novel reader for Windows x64 and Android TV / Google TV.
 - Windows: full-text search, fonts, margins, word count
 - TV: OK opens the menu; long-press OK selects footnotes on the page; long-press a menu item to reorder
 
+## Custom fonts on TV
+
+Put `.ttf`, `.otf`, `.woff` or `.woff2` files in a `fonts` folder at the top level of internal or USB storage.
+
 ## Build
 
 Windows: `cd windows && npx @electron/packager@18.4.4 . LampReader --platform=win32 --arch=x64 --electron-version=38.2.0`
