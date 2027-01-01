@@ -90,9 +90,19 @@ const themeNames=()=>[T('純黑','Black'),T('低對比','Dim'),T('日間','Day')
 const fxNames=()=>[T('無','None'),T('插入','Slide in'),T('落下','Fall'),T('淡出','Fade'),T('頁面捲曲','Page curl'),T('軌道','Orbit')];
 // 本章各頁：CSS 多欄排版，用 transform 平移翻頁（同原版）
 // 目前章節在目錄裡的名稱（一章分成多個檔案時沿用前一個項目）
-function chapterName(){
-  let best;for(const [i,n] of cur.book.toc)if(i<=cur.pos&&(!best||i>=best[0]))best=[i,n];
-  return best?.[1]||T('本章','Chapter');
+function tocIndex(){
+  let best=-1;cur.book.toc.forEach(([i],k)=>{if(i<=cur.pos&&(best<0||i>=cur.book.toc[best][0]))best=k});
+  return best;
+}
+const chapterName=()=>cur.book.toc[tocIndex()]?.[1]||T('本章','Chapter');
+// Windows 目錄下拉選單：停在目前章節，並加上記號
+function markToc(){
+  const now=tocIndex(),list=$('toc').options;
+  for(let k=0;k<list.length;k++){
+    list[k].textContent=(k===now?'● ':'')+cur.book.toc[k][1];
+    list[k].style.color=k===now?'#d32f2f':'';list[k].style.fontWeight=k===now?'bold':'';
+  }
+  $('toc').selectedIndex=now;
 }
 function go(n){
   cur.page=Math.max(0,Math.min(cur.pages-1,n));
@@ -100,7 +110,7 @@ function go(n){
   frame.contentDocument.body.style.setProperty('transform',`translateX(${-cur.page*cur.step}px)`,'important');
   const w=cur.weights, pct=(w.slice(0,cur.pos).reduce((a,x)=>a+x,0)+w[cur.pos]*(cur.page+1)/cur.pages)/w.reduce((a,x)=>a+x,0)*100;
   $('num').textContent=`${chapterName()} ${cur.page+1} / ${cur.pages} ${T('頁','')}　${pct.toFixed(2)}%`;
-  $('seek').value=Math.round(pct*10);
+  $('seek').value=Math.round(pct*10);markToc();
   hist[cur.key]={pos:cur.pos,ratio:cur.page/cur.pages,total:10000,done:Math.round(pct*100),time:Date.now()};save('hist',hist);
 }
 function textNodes(body){

@@ -9,7 +9,7 @@ const rdir=path=>({name:path,async *values(){
 const css=document.createElement('style');
 css.textContent=`header button:not(#lang):not(#size),#pathrow button,#bar,#search{display:none!important}iframe{margin:0}.card:focus .cv{outline:5px solid #B4682E}.card div:nth-child(2){margin-top:10px}
 .sz0 .card{width:105px}.sz0 .cv{height:147px;font-size:30px}.sz2 .card{width:205px}.sz2 .cv{height:287px;font-size:56px}#gx{display:none}#glist .g:focus{border-width:6px}#seek{display:none}#num{display:none}#size:focus,#lang:focus{outline:4px solid #B4682E}#menu{position:fixed;left:25%;width:50%;top:3%;max-height:84%;overflow:auto;padding:8px;background:#eef4f6;color:#111;border-radius:8px;box-shadow:0 8px 30px #000a}
-#menu div{padding:3px 14px;font-size:14px;line-height:20px}#menu .hd{font-weight:bold;border-bottom:1px solid #999;margin-bottom:4px}#menu .on{background:#B4682E;color:#fff}#menu .sorting{background:#e53935}#nx{display:none}
+#menu div{padding:3px 14px;font-size:14px;line-height:20px}#menu .hd{font-weight:bold;border-bottom:1px solid #999;margin-bottom:4px}#menu .now{color:#d32f2f;font-weight:bold;box-shadow:inset 6px 0 #d32f2f}#menu .on{background:#B4682E;color:#fff}#menu .sorting{background:#e53935}#nx{display:none}
 #ask{position:fixed;left:32%;top:30%;width:36%;background:#eef4f6;color:#111;border-radius:10px;padding:12px;box-shadow:0 0 0 100vmax #0008;z-index:9}#ask div{padding:10px 14px;border-radius:6px}#ask .on{background:#B4682E;color:#fff}
 #toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 20px;border-radius:8px}
 #clock{left:50%;transform:translateX(-50%)}#pill{right:20px}#pill,#clock{position:fixed;bottom:16px;background:#000d;color:#fff;border-radius:20px;padding:8px 18px}`;
@@ -30,7 +30,7 @@ const onoff=v=>v?'on':'off';
 const act=(name,val,ok,lr)=>({t:val===''?name:`${name}：${val}`,ok,lr});
 const cyc=(key,n,def)=>d=>reflow(()=>cfg[key]=((cfg[key]??def)+(d||1)+n)%n);
 const ITEMS={
-  toc:()=>act(T('目錄','Contents'),'',()=>{if(!cur.book.toc.length)return;M=cur.book.toc.map(([i,n])=>({t:n,ok:()=>{cur.pos=i;show();shut()}}));isMain=false;sel=0}),
+  toc:()=>act(T('目錄','Contents'),'',()=>{if(!cur.book.toc.length)return;const now=tocIndex();M=cur.book.toc.map(([i,n],k)=>({t:(k===now?'● ':'')+n,now:k===now,ok:()=>{cur.pos=i;show();shut()}}));isMain=false;sel=Math.max(0,now)}),
   find:()=>act(T('搜尋','Search'),'',tvSearch),
   jump:()=>act(T('跳頁','Go to page'),`◀ ${cur.page+1}/${cur.pages} ▶`,null,d=>go(cur.page+d*5)),
   chap:()=>act(T('章節','Chapter'),`◀ ${cur.pos+1}/${cur.book.spine.length} ▶`,null,d=>{if(cur.book.spine[cur.pos+d]){cur.pos+=d;show()}}),
@@ -50,7 +50,7 @@ function draw(){
   if(!M)return;
   if(isMain)M=ids().map(k=>ITEMS[k]());
   const chapter=cur.book.toc.filter(([i])=>i<=cur.pos).pop()?.[1]||`${T('章節','Chapter')} ${cur.pos+1}`;
-  menu.replaceChildren(...[{t:`${$('title').textContent.replace(/\.epub$/i,'')}・${chapter}`},...M].map((m,i)=>Object.assign(document.createElement('div'),{textContent:m.t,className:i===0?'hd':i-1===sel?(order?'on sorting':'on'):''})));
+  menu.replaceChildren(...[{t:`${$('title').textContent.replace(/\.epub$/i,'')}・${chapter}`},...M].map((m,i)=>Object.assign(document.createElement('div'),{textContent:m.t,className:i===0?'hd':(M[i-1].now?'now ':'')+(i-1===sel?(order?'on sorting':'on'):'')})));
   menu.children[sel+1]?.scrollIntoView({block:'nearest'});
   info();
 }
